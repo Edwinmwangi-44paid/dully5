@@ -39,6 +39,13 @@ db.exec(`
 
 const tokens = new Map();
 
+const TIERS = {
+  Basic: 0.1,
+  Apprentice: 0.25,
+  Advanced: 0.5,
+  Pro: 1.0,
+};
+
 function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
@@ -239,6 +246,20 @@ app.post('/api/sessions/stop', authMiddleware, (req, res) => {
   }
 
   res.json({ isRecording: false });
+});
+
+app.put('/api/user/tier', authMiddleware, (req, res) => {
+  const { tier } = req.body || {};
+  if (!tier || !(tier in TIERS)) {
+    return res.status(400).json({ error: 'Invalid tier' });
+  }
+  const hourlyRate = TIERS[tier];
+  db.prepare('UPDATE users SET tier = ?, hourly_rate = ? WHERE id = ?').run(
+    tier,
+    hourlyRate,
+    req.userId
+  );
+  res.json({ tier, hourlyRate });
 });
 
 app.listen(PORT, () => {

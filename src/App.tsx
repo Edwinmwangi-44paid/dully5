@@ -159,6 +159,23 @@ export function App() {
     }
   };
 
+  const handleTierChange = async (tier: string) => {
+    if (!token) return;
+    try {
+      await fetch(`${API_BASE}/user/tier`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ tier }),
+      });
+      await fetchDashboard(token);
+    } catch {
+      setApiError('Failed to update tier');
+    }
+  };
+
   if (!token) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#09090B] px-4 text-[#FAFAFA]">
@@ -290,9 +307,16 @@ export function App() {
             </div>
             <div className="flex items-center gap-2 px-2">
               <BarChart2 className="h-3.5 w-3.5 shrink-0 text-[#3898EC]" />
-              <span className="rounded-md border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#E4E4E7]">
-                {data?.user.tier ?? '—'}
-              </span>
+              <select
+                value={data?.user.tier ?? 'Basic'}
+                onChange={(e) => handleTierChange(e.target.value)}
+                className="rounded-md border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#E4E4E7] focus:border-[#3898EC] focus:outline-none"
+              >
+                <option value="Basic">Basic ($0.10/hr)</option>
+                <option value="Apprentice">Apprentice ($0.25/hr)</option>
+                <option value="Advanced">Advanced ($0.50/hr)</option>
+                <option value="Pro">Pro ($1.00/hr)</option>
+              </select>
             </div>
             <button
               type="button"
