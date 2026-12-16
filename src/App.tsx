@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart2,
   ChevronLeft,
@@ -29,34 +29,28 @@ interface SessionItem {
   duration: string;
 }
 
-const PAY_PERIOD_DAYS: DayBar[] = [
-  { day: 15, hours: 5.1 },
-  { day: 16, hours: 7.2, active: true },
-  { day: 17, hours: 0 },
-  { day: 18, hours: 0 },
-  { day: 19, hours: 0 },
-  { day: 20, hours: 0 },
-  { day: 21, hours: 0 },
-  { day: 22, hours: 0 },
-  { day: 23, hours: 0 },
-  { day: 24, hours: 0 },
-  { day: 25, hours: 0 },
-  { day: 26, hours: 0 },
-  { day: 27, hours: 0 },
-  { day: 28, hours: 0 },
-  { day: 29, hours: 0 },
-  { day: 30, hours: 0 },
-  { day: 31, hours: 0 },
-];
+interface DashboardPayload {
+  user: {
+    id: string;
+    email: string;
+    tier: string;
+    hourlyRate: number;
+    timezoneLabel: string;
+  };
+  periodKey: string;
+  availablePeriods: string[];
+  estPayoutUsd: number;
+  totalHoursText: string;
+  todayLabel: string;
+  todayTotalText: string;
+  days: DayBar[];
+  sessions: SessionItem[];
+  isRecording: boolean;
+  activeElapsedSeconds: number;
+}
 
-const TODAY_SESSIONS: SessionItem[] = [
-  { id: '1', range: '09:20 PM – 10:20 PM', duration: '1h 0m 20s' },
-  { id: '2', range: '08:14 PM – 09:15 PM', duration: '1h 1m 5s' },
-  { id: '3', range: '06:25 PM – 07:31 PM', duration: '1h 6m 19s' },
-  { id: '4', range: '04:59 PM – 06:00 PM', duration: '1h 1m 16s' },
-  { id: '5', range: '03:04 PM – 04:05 PM', duration: '1h 1m 10s' },
-  { id: '6', range: '02:58 PM – 03:03 PM', duration: '5m 50s' },
-];
+const API_BASE = 'http://localhost:5000/api';
+const CONTRIBUTOR_ID = 'contrib-8492';
 
 function formatHMS(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
@@ -67,19 +61,55 @@ function formatHMS(totalSeconds: number): string {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<SidebarTab>('sessions');
-  const [isRecording, setIsRecording] = useState<boolean>(true);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(3349); // 00:55:49
+  const [data, setData] = useState<DashboardPayload | null>(null);
   const [periodIndex, setPeriodIndex] = useState<number>(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  const periods = ['Dec 15 – 31', 'Dec 1 – 14', 'Nov 15 – 30'];
+  const periods = data?.availablePeriods ?? ['Dec 15 – 31', 'Dec 1 – 14'];
+  const currentPeriod = periods[periodIndex] ?? 'Dec 15 – 31';
+
+  const fetchDashboard = useCallback(async (period: string) => {
+    try {
+      const res = await fetch(
+        `${API_BASE}/contributors/${CONTRIBUTOR_ID}/dashboard?period=${encodeURIComponent(period)}`
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json: DashboardPayload = await res.json();
+      setData(json);
+      setElapsedSeconds(json.activeElapsedSeconds);
+      setApiError(null);
+    } catch {
+      setApiError('Backend offline — start server on http://localhost:5000');
+    }
+  }, []);
 
   useEffect(() => {
-    if (!isRecording) return;
+    fetchDashboard(currentPeriod);
+  }, [currentPeriod, fetchDashboard]);
+
+  useEffect(() => {
+    if (!data?.isRecording) return;
     const timer = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isRecording]);
+  }, [data?.isRecording]);
+
+  const handleToggleRecording = async () => {
+    if (!data) return;
+    const endpoint = data.isRecording ? '/sessions/stop' : '/sessions/start';
+    try {
+      await fetch(`${API_BASE}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contributorId: CONTRIBUTOR_ID }),
+      });
+      await fetchDashboard(currentPeriod);
+    } catch {
+      setApiError('Failed to reach backend on http://localhost:5000');
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-[#09090B] text-[#FAFAFA]">
@@ -102,12 +132,12 @@ export function App() {
             </p>
             <div className="flex items-center gap-2 px-2 text-xs text-[#E4E4E7]">
               <User className="h-3.5 w-3.5 shrink-0 text-[#71717A]" />
-              <span className="truncate">edumwas4735@g...</span>
+              <span className="truncate">{data?.user.email ?? 'Loading...'}</span>
             </div>
             <div className="flex items-center gap-2 px-2">
               <BarChart2 className="h-3.5 w-3.5 shrink-0 text-[#3898EC]" />
               <span className="rounded-md border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#E4E4E7]">
-                Advanced
+                {data?.user.tier ?? 'Advanced'}
               </span>
             </div>
             <button
@@ -196,12 +226,18 @@ export function App() {
           <div className="flex items-center justify-between border-b border-[#27272A] px-6 py-3">
             <h1 className="text-sm font-medium text-white capitalize">{activeTab}</h1>
             <div className="flex items-center gap-3 text-xs text-[#A1A1AA]">
-              <span>UTC days • East Africa Time</span>
+              <span>{data?.user.timezoneLabel ?? 'UTC days • East Africa Time'}</span>
               <span className="rounded-md border border-[#27272A] bg-[#111113] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7]">
                 Pay period
               </span>
             </div>
           </div>
+
+          {apiError && (
+            <div className="mx-6 mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-300">
+              {apiError}
+            </div>
+          )}
 
           {activeTab === 'sessions' ? (
             <div className="mx-auto w-full max-w-4xl space-y-6 px-6 py-6">
@@ -210,7 +246,7 @@ export function App() {
                 <div className="flex items-baseline gap-4">
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono-tabular text-[34px] font-semibold tracking-[-0.03em] text-white">
-                      $6.18
+                      ${(data?.estPayoutUsd ?? 0).toFixed(2)}
                     </span>
                     <span className="text-xs leading-tight text-[#71717A]">
                       est.
@@ -220,8 +256,7 @@ export function App() {
                   </div>
                   <div className="h-6 w-px bg-[#27272A]" />
                   <div className="font-mono-tabular text-[26px] font-medium tracking-[-0.02em] text-[#A1A1AA]">
-                    12<span className="text-base text-[#71717A]">h</span> 21
-                    <span className="text-base text-[#71717A]">m</span>
+                    {data?.totalHoursText ?? '0h 0m'}
                   </div>
                 </div>
 
@@ -236,7 +271,7 @@ export function App() {
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <span className="font-mono-tabular min-w-[100px] text-center text-xs font-medium text-[#E4E4E7]">
-                    {periods[periodIndex]}
+                    {currentPeriod}
                   </span>
                   <button
                     type="button"
@@ -256,8 +291,13 @@ export function App() {
                     <span>4h</span>
                     <span>0</span>
                   </div>
-                  <div className="grid flex-1 grid-cols-17 items-end gap-1.5 border-b border-[#27272A] pb-2">
-                    {PAY_PERIOD_DAYS.map((d) => {
+                  <div
+                    className="grid flex-1 items-end gap-1.5 border-b border-[#27272A] pb-2"
+                    style={{
+                      gridTemplateColumns: `repeat(${(data?.days ?? []).length || 17}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {(data?.days ?? []).map((d) => {
                       const heightPct = Math.min(100, (d.hours / 8) * 100);
                       return (
                         <div key={d.day} className="flex flex-col items-center gap-1.5">
@@ -278,8 +318,13 @@ export function App() {
                     })}
                   </div>
                 </div>
-                <div className="font-mono-tabular mt-2 grid grid-cols-17 gap-1.5 pl-6 text-center text-[10px] text-[#71717A]">
-                  {PAY_PERIOD_DAYS.map((d) => (
+                <div
+                  className="font-mono-tabular mt-2 grid gap-1.5 pl-6 text-center text-[10px] text-[#71717A]"
+                  style={{
+                    gridTemplateColumns: `repeat(${(data?.days ?? []).length || 17}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {(data?.days ?? []).map((d) => (
                     <span
                       key={d.day}
                       className={d.active ? 'font-semibold text-[#3898EC]' : undefined}
@@ -294,15 +339,15 @@ export function App() {
               <div>
                 <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
                   <h2 className="text-sm font-medium text-white">
-                    Today • Dec 16 (UTC)
+                    {data?.todayLabel ?? 'Today (UTC)'}
                   </h2>
                   <span className="font-mono-tabular text-sm font-medium text-white">
-                    7h 13m
+                    {data?.todayTotalText ?? '0h 0m'}
                   </span>
                 </div>
 
                 <ul className="divide-y divide-[#27272A]">
-                  {TODAY_SESSIONS.map((item) => (
+                  {(data?.sessions ?? []).map((item) => (
                     <li
                       key={item.id}
                       className="flex items-center justify-between py-3 text-sm"
@@ -325,8 +370,8 @@ export function App() {
                   {activeTab}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">
-                  dully5 contributor {activeTab} details and local diagnostics are
-                  synced with your account.
+                  dully5 contributor {activeTab} details and live session diagnostics are
+                  synced with the Node.js + Express backend.
                 </p>
               </div>
             </div>
@@ -339,14 +384,14 @@ export function App() {
         <div className="flex items-center gap-4">
           <button
             type="button"
-            onClick={() => setIsRecording((prev) => !prev)}
+            onClick={handleToggleRecording}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium text-white transition ${
-              isRecording
+              data?.isRecording
                 ? 'bg-[#EF4444] hover:bg-[#DC2626]'
                 : 'bg-[#3898EC] hover:bg-[#3444DA]'
             }`}
           >
-            {isRecording ? (
+            {data?.isRecording ? (
               <>
                 <Square className="h-3 w-3 fill-current" />
                 Stop
@@ -362,14 +407,16 @@ export function App() {
           <div className="flex items-center gap-2 text-xs">
             <span
               className={`h-2.5 w-2.5 rounded-full ${
-                isRecording ? 'animate-pulse bg-[#EF4444]' : 'bg-[#71717A]'
+                data?.isRecording ? 'animate-pulse bg-[#EF4444]' : 'bg-[#71717A]'
               }`}
             />
             <span className="font-medium text-white">
-              {isRecording ? 'Recording' : 'Ready'}
+              {data?.isRecording ? 'Recording' : 'Ready'}
             </span>
             <span className="text-[#71717A]">•</span>
-            <span className="font-mono-tabular text-[#A1A1AA]">$0.50/hour</span>
+            <span className="font-mono-tabular text-[#A1A1AA]">
+              ${(data?.user.hourlyRate ?? 0.5).toFixed(2)}/hour
+            </span>
           </div>
         </div>
 

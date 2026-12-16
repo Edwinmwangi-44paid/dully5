@@ -1,0 +1,209 @@
+{
+  "users": {
+    "contrib-8492": {
+      "id": "contrib-8492",
+      "email": "edumwas4735@gmail.com",
+      "tier": "Advanced",
+      "hourlyRate": 0.5,
+      "timezoneLabel": "UTC days • East Africa Time",
+      "activeSession": null,
+      "periods": {
+        "Dec 15 – 31": {
+          "days": [
+            {
+              "day": 15,
+              "hours": 5.13
+            },
+            {
+              "day": 16,
+              "hours": 7.22,
+              "active": true
+            },
+            {
+              "day": 17,
+              "hours": 0
+            },
+            {
+              "day": 18,
+              "hours": 0
+            },
+            {
+              "day": 19,
+              "hours": 0
+            },
+            {
+              "day": 20,
+              "hours": 0
+            },
+            {
+              "day": 21,
+              "hours": 0
+            },
+            {
+              "day": 22,
+              "hours": 0
+            },
+            {
+              "day": 23,
+              "hours": 0
+            },
+            {
+              "day": 24,
+              "hours": 0
+            },
+            {
+              "day": 25,
+              "hours": 0
+            },
+            {
+              "day": 26,
+              "hours": 0
+            },
+            {
+              "day": 27,
+              "hours": 0
+            },
+            {
+              "day": 28,
+              "hours": 0
+            },
+            {
+              "day": 29,
+              "hours": 0
+            },
+            {
+              "day": 30,
+              "hours": 0
+            },
+            {
+              "day": 31,
+              "hours": 0
+            }
+          ],
+          "todayLabel": "Today • Dec 16 (UTC)",
+          "sessions": [
+            {
+              "id": "s-1",
+              "range": "09:20 PM – 10:20 PM",
+              "duration": "1h 0m 20s",
+              "durationSeconds": 3620
+            },
+            {
+              "id": "s-2",
+              "range": "08:14 PM – 09:15 PM",
+              "duration": "1h 1m 5s",
+              "durationSeconds": 3665
+            },
+            {
+              "id": "s-3",
+              "range": "06:25 PM – 07:31 PM",
+              "duration": "1h 6m 19s",
+              "durationSeconds": 3979
+            },
+            {
+              "id": "s-4",
+              "range": "04:59 PM – 06:00 PM",
+              "duration": "1h 1m 16s",
+              "durationSeconds": 3676
+            },
+            {
+              "id": "s-5",
+              "range": "03:04 PM – 04:05 PM",
+              "duration": "1h 1m 10s",
+              "durationSeconds": 3670
+            },
+            {
+              "id": "s-6",
+              "range": "02:58 PM – 03:03 PM",
+              "duration": "5m 50s",
+              "durationSeconds": 350
+            }
+          ]
+        },
+        "Dec 1 – 14": {
+          "days": [
+            {
+              "day": 1,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 2,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 3,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 4,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 5,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 6,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 7,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 8,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 9,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 10,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 11,
+              "hours": 0,
+              "active": false
+            },
+            {
+              "day": 12,
+              "hours": 4.5,
+              "active": false
+            },
+            {
+              "day": 13,
+              "hours": 6,
+              "active": true
+            },
+            {
+              "day": 14,
+              "hours": 0,
+              "active": false
+            }
+          ],
+          "todayLabel": "Dec 13 (UTC)",
+          "sessions": [
+            {
+              "id": "s-prev-1",
+              "range": "02:00 PM – 08:00 PM",
+              "duration": "6h 0m 0s",
+              "durationSeconds": 21600
+            }
+          ]
+        }
+      }
+    }
+  }
+}
