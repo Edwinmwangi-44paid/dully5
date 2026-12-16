@@ -17,6 +17,13 @@ import {
 
 type SidebarTab = 'sessions' | 'terms' | 'privacy' | 'agreement' | 'faq' | 'logs';
 
+interface ContributorSummary {
+  id: string;
+  email: string;
+  tier: string;
+  hourlyRate: number;
+}
+
 interface DayBar {
   day: number;
   hours: number;
@@ -50,7 +57,7 @@ interface DashboardPayload {
 }
 
 const API_BASE = 'http://localhost:5000/api';
-const CONTRIBUTOR_ID = 'contrib-8492';
+const STORAGE_KEY = 'dully5_contributor_id';
 
 function formatHMS(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
@@ -61,32 +68,65 @@ function formatHMS(totalSeconds: number): string {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<SidebarTab>('sessions');
+  const [contributors, setContributors] = useState<ContributorSummary[]>([]);
+  const [contributorId, setContributorId] = useState<string | null>(() =>
+    localStorage.getItem(STORAGE_KEY)
+  );
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [periodIndex, setPeriodIndex] = useState<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const periods = data?.availablePeriods ?? ['Dec 15 – 31', 'Dec 1 – 14'];
-  const currentPeriod = periods[periodIndex] ?? 'Dec 15 – 31';
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/contributors`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((list: ContributorSummary[]) => {
+        if (!active) return;
+        setContributors(list);
+        if (!contributorId && list.length > 0) {
+          setContributorId(list[0].id);
+          localStorage.setItem(STORAGE_KEY, list[0].id);
+        }
+        setApiError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setApiError('Backend offline — start server on http://localhost:5000');
+      });
 
-  const fetchDashboard = useCallback(async (period: string) => {
-    try {
-      const res = await fetch(
-        `${API_BASE}/contributors/${CONTRIBUTOR_ID}/dashboard?period=${encodeURIComponent(period)}`
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json: DashboardPayload = await res.json();
-      setData(json);
-      setElapsedSeconds(json.activeElapsedSeconds);
-      setApiError(null);
-    } catch {
-      setApiError('Backend offline — start server on http://localhost:5000');
-    }
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [contributorId]);
+
+  const periods = data?.availablePeriods ?? [];
+  const currentPeriod = periods[periodIndex] ?? '';
+
+  const fetchDashboard = useCallback(
+    async (id: string, period?: string) => {
+      try {
+        const query = period ? `?period=${encodeURIComponent(period)}` : '';
+        const res = await fetch(`${API_BASE}/contributors/${id}/dashboard${query}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json: DashboardPayload = await res.json();
+        setData(json);
+        setElapsedSeconds(json.activeElapsedSeconds);
+        setApiError(null);
+      } catch {
+        setApiError('Backend offline — start server on http://localhost:5000');
+      }
+    },
+    []
+  );
 
   useEffect(() => {
-    fetchDashboard(currentPeriod);
-  }, [currentPeriod, fetchDashboard]);
+    if (!contributorId) return;
+    fetchDashboard(contributorId, currentPeriod || undefined);
+  }, [contributorId, currentPeriod, fetchDashboard]);
 
   useEffect(() => {
     if (!data?.isRecording) return;
@@ -96,16 +136,22 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [data?.isRecording]);
 
+  const handleSelectContributor = (id: string) => {
+    setContributorId(id);
+    setPeriodIndex(0);
+    localStorage.setItem(STORAGE_KEY, id);
+  };
+
   const handleToggleRecording = async () => {
-    if (!data) return;
+    if (!data || !contributorId) return;
     const endpoint = data.isRecording ? '/sessions/stop' : '/sessions/start';
     try {
       await fetch(`${API_BASE}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contributorId: CONTRIBUTOR_ID }),
+        body: JSON.stringify({ contributorId }),
       });
-      await fetchDashboard(currentPeriod);
+      await fetchDashboard(contributorId, currentPeriod || undefined);
     } catch {
       setApiError('Failed to reach backend on http://localhost:5000');
     }
@@ -132,16 +178,35 @@ export function App() {
             </p>
             <div className="flex items-center gap-2 px-2 text-xs text-[#E4E4E7]">
               <User className="h-3.5 w-3.5 shrink-0 text-[#71717A]" />
-              <span className="truncate">{data?.user.email ?? 'Loading...'}</span>
+              {contributors.length > 1 ? (
+                <select
+                  value={contributorId ?? ''}
+                  onChange={(e) => handleSelectContributor(e.target.value)}
+                  className="w-full truncate bg-transparent text-xs text-[#E4E4E7] focus:outline-none"
+                >
+                  {contributors.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-[#111113]">
+                      {c.email}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="truncate">{data?.user.email ?? '—'}</span>
+              )}
             </div>
             <div className="flex items-center gap-2 px-2">
               <BarChart2 className="h-3.5 w-3.5 shrink-0 text-[#3898EC]" />
               <span className="rounded-md border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#E4E4E7]">
-                {data?.user.tier ?? 'Advanced'}
+                {data?.user.tier ?? '—'}
               </span>
             </div>
             <button
               type="button"
+              onClick={() => {
+                localStorage.removeItem(STORAGE_KEY);
+                setContributorId(null);
+                setData(null);
+              }}
               className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-[#A1A1AA] transition hover:bg-[#18181B] hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -226,7 +291,7 @@ export function App() {
           <div className="flex items-center justify-between border-b border-[#27272A] px-6 py-3">
             <h1 className="text-sm font-medium text-white capitalize">{activeTab}</h1>
             <div className="flex items-center gap-3 text-xs text-[#A1A1AA]">
-              <span>{data?.user.timezoneLabel ?? 'UTC days • East Africa Time'}</span>
+              <span>{data?.user.timezoneLabel ?? ''}</span>
               <span className="rounded-md border border-[#27272A] bg-[#111113] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7]">
                 Pay period
               </span>
@@ -271,7 +336,7 @@ export function App() {
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <span className="font-mono-tabular min-w-[100px] text-center text-xs font-medium text-[#E4E4E7]">
-                    {currentPeriod}
+                    {currentPeriod || '—'}
                   </span>
                   <button
                     type="button"
@@ -339,7 +404,7 @@ export function App() {
               <div>
                 <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
                   <h2 className="text-sm font-medium text-white">
-                    {data?.todayLabel ?? 'Today (UTC)'}
+                    {data?.todayLabel ?? 'Sessions'}
                   </h2>
                   <span className="font-mono-tabular text-sm font-medium text-white">
                     {data?.todayTotalText ?? '0h 0m'}
@@ -385,7 +450,8 @@ export function App() {
           <button
             type="button"
             onClick={handleToggleRecording}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium text-white transition ${
+            disabled={!data}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium text-white transition disabled:opacity-40 ${
               data?.isRecording
                 ? 'bg-[#EF4444] hover:bg-[#DC2626]'
                 : 'bg-[#3898EC] hover:bg-[#3444DA]'
@@ -415,7 +481,7 @@ export function App() {
             </span>
             <span className="text-[#71717A]">•</span>
             <span className="font-mono-tabular text-[#A1A1AA]">
-              ${(data?.user.hourlyRate ?? 0.5).toFixed(2)}/hour
+              ${(data?.user.hourlyRate ?? 0).toFixed(2)}/hour
             </span>
           </div>
         </div>

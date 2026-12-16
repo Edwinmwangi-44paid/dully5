@@ -104,6 +104,17 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'dully5-server', timestamp: new Date().toISOString() });
 });
 
+app.get('/api/contributors', (_req, res) => {
+  const store = readStore();
+  const contributors = Object.values(store.users).map((u) => ({
+    id: u.id,
+    email: u.email,
+    tier: u.tier,
+    hourlyRate: u.hourlyRate,
+  }));
+  res.json(contributors);
+});
+
 app.get('/api/contributors/:id/dashboard', (req, res) => {
   const store = readStore();
   const user = store.users[req.params.id];
