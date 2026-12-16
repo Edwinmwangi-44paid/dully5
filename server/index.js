@@ -1,87 +1,62 @@
 const express = require('express');
 const cors = require('cors');
-const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const STORE_PATH = path.join(__dirname, 'data', 'store.json');
+const DB_PATH = path.join(__dirname, 'dully5.db');
 
 app.use(cors());
 app.use(express.json());
 
-function ensureStore() {
-  const dir = path.dirname(STORE_PATH);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  if (!fs.existsSync(STORE_PATH)) {
-    const initialData = {
-      users: {
-        'contrib-8492': {
-          id: 'contrib-8492',
-          email: 'edumwas4735@gmail.com',
-          tier: 'Advanced',
-          hourlyRate: 0.5,
-          timezoneLabel: 'UTC days • East Africa Time',
-          activeSession: null,
-          periods: {
-            'Dec 15 – 31': {
-              days: [
-                { day: 15, hours: 5.13 },
-                { day: 16, hours: 7.22, active: true },
-                { day: 17, hours: 0 },
-                { day: 18, hours: 0 },
-                { day: 19, hours: 0 },
-                { day: 20, hours: 0 },
-                { day: 21, hours: 0 },
-                { day: 22, hours: 0 },
-                { day: 23, hours: 0 },
-                { day: 24, hours: 0 },
-                { day: 25, hours: 0 },
-                { day: 26, hours: 0 },
-                { day: 27, hours: 0 },
-                { day: 28, hours: 0 },
-                { day: 29, hours: 0 },
-                { day: 30, hours: 0 },
-                { day: 31, hours: 0 }
-              ],
-              todayLabel: 'Today • Dec 16 (UTC)',
-              sessions: [
-                { id: 's-1', range: '09:20 PM – 10:20 PM', duration: '1h 0m 20s', durationSeconds: 3620 },
-                { id: 's-2', range: '08:14 PM – 09:15 PM', duration: '1h 1m 5s', durationSeconds: 3665 },
-                { id: 's-3', range: '06:25 PM – 07:31 PM', duration: '1h 6m 19s', durationSeconds: 3979 },
-                { id: 's-4', range: '04:59 PM – 06:00 PM', duration: '1h 1m 16s', durationSeconds: 3676 },
-                { id: 's-5', range: '03:04 PM – 04:05 PM', duration: '1h 1m 10s', durationSeconds: 3670 },
-                { id: 's-6', range: '02:58 PM – 03:03 PM', duration: '5m 50s', durationSeconds: 350 }
-              ]
-            },
-            'Dec 1 – 14': {
-              days: Array.from({ length: 14 }, (_, i) => ({
-                day: i + 1,
-                hours: i === 11 ? 4.5 : i === 12 ? 6.0 : 0,
-                active: i === 12
-              })),
-              todayLabel: 'Dec 13 (UTC)',
-              sessions: [
-                { id: 's-prev-1', range: '02:00 PM – 08:00 PM', duration: '6h 0m 0s', durationSeconds: 21600 }
-              ]
-            }
-          }
-        }
-      }
-    };
-    fs.writeFileSync(STORE_PATH, JSON.stringify(initialData, null, 2));
-  }
+const db = new DatabaseSync(DB_PATH);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    tier TEXT NOT NULL DEFAULT 'Basic',
+    hourly_rate REAL NOT NULL DEFAULT 0.10,
+    timezone_label TEXT NOT NULL DEFAULT 'UTC days • East Africa Time',
+    active_session_id TEXT,
+    active_started_at TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT NOT NULL,
+    duration_seconds INTEGER NOT NULL,
+    day_of_month INTEGER NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  );
+`);
+
+const tokens = new Map();
+
+function hashPassword(password) {
+  return crypto.createHash('sha256').update(password).digest('hex');
 }
 
-function readStore() {
-  ensureStore();
-  return JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
+function createToken(userId) {
+  const token = crypto.randomBytes(24).toString('hex');
+  tokens.set(token, userId);
+  return token;
 }
 
-function writeStore(data) {
-  fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2));
+function authMiddleware(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token || !tokens.has(token)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  req.userId = tokens.get(token);
+  next();
 }
 
 function formatDuration(totalSeconds) {
@@ -92,8 +67,8 @@ function formatDuration(totalSeconds) {
   return `${m}m ${s}s`;
 }
 
-function formatTime12h(date) {
-  return date.toLocaleTimeString('en-US', {
+function formatTime12h(iso) {
+  return new Date(iso).toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
@@ -101,40 +76,92 @@ function formatTime12h(date) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'dully5-server', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', service: 'dully5-sqlite', timestamp: new Date().toISOString() });
 });
 
-app.get('/api/contributors', (_req, res) => {
-  const store = readStore();
-  const contributors = Object.values(store.users).map((u) => ({
-    id: u.id,
-    email: u.email,
-    tier: u.tier,
-    hourlyRate: u.hourlyRate,
-  }));
-  res.json(contributors);
-});
-
-app.get('/api/contributors/:id/dashboard', (req, res) => {
-  const store = readStore();
-  const user = store.users[req.params.id];
-  if (!user) {
-    return res.status(404).json({ error: 'Contributor not found' });
+app.post('/api/auth/register', (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password || password.length < 4) {
+    return res.status(400).json({ error: 'Valid email and password (4+ chars) required.' });
   }
 
-  const periodKey = req.query.period || 'Dec 15 – 31';
-  const period = user.periods[periodKey] || user.periods['Dec 15 – 31'];
-  const totalHours = period.days.reduce((sum, d) => sum + d.hours, 0);
-  const estPayoutUsd = Number((totalHours * user.hourlyRate).toFixed(2));
-  const todaySeconds = period.sessions.reduce((sum, s) => sum + s.durationSeconds, 0);
-  const todayHours = Math.floor(todaySeconds / 3600);
-  const todayMinutes = Math.floor((todaySeconds % 3600) / 60);
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
+  if (existing) {
+    return res.status(409).json({ error: 'Account already exists. Please sign in.' });
+  }
+
+  const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
+  db.prepare(
+    `INSERT INTO users (id, email, password_hash, tier, hourly_rate, created_at)
+     VALUES (?, ?, ?, 'Advanced', 0.50, ?)`
+  ).run(id, normalizedEmail, hashPassword(password), new Date().toISOString());
+
+  const token = createToken(id);
+  res.status(201).json({ token, userId: id, email: normalizedEmail });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
+
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const user = db
+    .prepare('SELECT id, email, password_hash FROM users WHERE email = ?')
+    .get(normalizedEmail);
+
+  if (!user || user.password_hash !== hashPassword(password)) {
+    return res.status(401).json({ error: 'Invalid email or password.' });
+  }
+
+  const token = createToken(user.id);
+  res.json({ token, userId: user.id, email: user.email });
+});
+
+app.get('/api/dashboard', authMiddleware, (req, res) => {
+  const user = db
+    .prepare(
+      'SELECT id, email, tier, hourly_rate, timezone_label, active_session_id, active_started_at FROM users WHERE id = ?'
+    )
+    .get(req.userId);
+
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  const rows = db
+    .prepare(
+      'SELECT id, started_at, ended_at, duration_seconds, day_of_month FROM sessions WHERE user_id = ? ORDER BY started_at DESC'
+    )
+    .all(user.id);
+
+  const todayDay = new Date().getUTCDate();
+  const days = Array.from({ length: 17 }, (_, i) => {
+    const day = i + 15;
+    const daySeconds = rows
+      .filter((r) => r.day_of_month === day)
+      .reduce((sum, r) => sum + r.duration_seconds, 0);
+    return {
+      day,
+      hours: Number((daySeconds / 3600).toFixed(2)),
+      active: day === todayDay,
+    };
+  });
+
+  const totalSeconds = rows.reduce((sum, r) => sum + r.duration_seconds, 0);
+  const totalHours = totalSeconds / 3600;
+  const estPayoutUsd = Number((totalHours * user.hourly_rate).toFixed(2));
+
+  const todayRows = rows.filter((r) => r.day_of_month === todayDay);
+  const todaySeconds = todayRows.reduce((sum, r) => sum + r.duration_seconds, 0);
 
   let activeElapsedSeconds = 0;
-  if (user.activeSession && user.activeSession.startedAt) {
+  if (user.active_started_at) {
     activeElapsedSeconds = Math.max(
       0,
-      Math.floor((Date.now() - new Date(user.activeSession.startedAt).getTime()) / 1000)
+      Math.floor((Date.now() - new Date(user.active_started_at).getTime()) / 1000)
     );
   }
 
@@ -143,79 +170,77 @@ app.get('/api/contributors/:id/dashboard', (req, res) => {
       id: user.id,
       email: user.email,
       tier: user.tier,
-      hourlyRate: user.hourlyRate,
-      timezoneLabel: user.timezoneLabel,
+      hourlyRate: user.hourly_rate,
+      timezoneLabel: user.timezone_label,
     },
-    periodKey,
-    availablePeriods: Object.keys(user.periods),
+    periodKey: 'Dec 15 – 31',
+    availablePeriods: ['Dec 15 – 31'],
     estPayoutUsd,
-    totalHoursText: `${Math.floor(totalHours)}h ${Math.round((totalHours % 1) * 60)}m`,
-    todayLabel: period.todayLabel,
-    todayTotalText: `${todayHours}h ${todayMinutes}m`,
-    days: period.days,
-    sessions: period.sessions,
-    isRecording: Boolean(user.activeSession),
+    totalHoursText: `${Math.floor(totalSeconds / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m`,
+    todayLabel: `Today • Dec ${todayDay} (UTC)`,
+    todayTotalText: `${Math.floor(todaySeconds / 3600)}h ${Math.floor((todaySeconds % 3600) / 60)}m`,
+    days,
+    sessions: todayRows.map((r) => ({
+      id: r.id,
+      range: `${formatTime12h(r.started_at)} – ${formatTime12h(r.ended_at)}`,
+      duration: formatDuration(r.duration_seconds),
+    })),
+    isRecording: Boolean(user.active_session_id),
     activeElapsedSeconds,
   });
 });
 
-app.post('/api/sessions/start', (req, res) => {
-  const { contributorId = 'contrib-8492' } = req.body || {};
-  const store = readStore();
-  const user = store.users[contributorId];
-  if (!user) {
-    return res.status(404).json({ error: 'Contributor not found' });
+app.post('/api/sessions/start', authMiddleware, (req, res) => {
+  const user = db
+    .prepare('SELECT active_session_id FROM users WHERE id = ?')
+    .get(req.userId);
+
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  if (!user.active_session_id) {
+    const sessionId = `ses-${crypto.randomUUID().slice(0, 8)}`;
+    const startedAt = new Date().toISOString();
+    db.prepare(
+      'UPDATE users SET active_session_id = ?, active_started_at = ? WHERE id = ?'
+    ).run(sessionId, startedAt, req.userId);
   }
 
-  if (!user.activeSession) {
-    user.activeSession = {
-      sessionId: `ses-${Date.now()}`,
-      startedAt: new Date().toISOString(),
-    };
-    writeStore(store);
-  }
-
-  res.json({
-    isRecording: true,
-    activeSession: user.activeSession,
-  });
+  res.json({ isRecording: true });
 });
 
-app.post('/api/sessions/stop', (req, res) => {
-  const { contributorId = 'contrib-8492' } = req.body || {};
-  const store = readStore();
-  const user = store.users[contributorId];
-  if (!user) {
-    return res.status(404).json({ error: 'Contributor not found' });
-  }
+app.post('/api/sessions/stop', authMiddleware, (req, res) => {
+  const user = db
+    .prepare('SELECT active_session_id, active_started_at FROM users WHERE id = ?')
+    .get(req.userId);
 
-  if (user.activeSession) {
-    const start = new Date(user.activeSession.startedAt);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  if (user.active_session_id && user.active_started_at) {
     const end = new Date();
+    const start = new Date(user.active_started_at);
     const durationSeconds = Math.max(1, Math.floor((end.getTime() - start.getTime()) / 1000));
-    const period = user.periods['Dec 15 – 31'];
+    const dayOfMonth = end.getUTCDate();
 
-    const newSession = {
-      id: user.activeSession.sessionId,
-      range: `${formatTime12h(start)} – ${formatTime12h(end)}`,
-      duration: formatDuration(durationSeconds),
+    db.prepare(
+      `INSERT INTO sessions (id, user_id, started_at, ended_at, duration_seconds, day_of_month)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(
+      user.active_session_id,
+      req.userId,
+      user.active_started_at,
+      end.toISOString(),
       durationSeconds,
-    };
+      dayOfMonth
+    );
 
-    period.sessions.unshift(newSession);
-    const activeDay = period.days.find((d) => d.active) || period.days[1];
-    if (activeDay) {
-      activeDay.hours = Number((activeDay.hours + durationSeconds / 3600).toFixed(2));
-    }
-
-    user.activeSession = null;
-    writeStore(store);
+    db.prepare(
+      'UPDATE users SET active_session_id = NULL, active_started_at = NULL WHERE id = ?'
+    ).run(req.userId);
   }
 
   res.json({ isRecording: false });
 });
 
 app.listen(PORT, () => {
-  ensureStore();
-  console.log(`dully5 Express backend running on http://localhost:${PORT}`);
+  console.log(`dully5 SQLite + Auth backend running on http://localhost:${PORT}`);
 });
