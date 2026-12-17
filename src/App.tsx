@@ -43,8 +43,10 @@ interface DashboardPayload {
   periodKey: string;
   availablePeriods: string[];
   estPayoutUsd: number;
+  totalSeconds: number;
   totalHoursText: string;
   todayLabel: string;
+  todaySeconds: number;
   todayTotalText: string;
   days: DayBar[];
   sessions: SessionItem[];
@@ -310,6 +312,13 @@ export function App() {
   const periods = data?.availablePeriods ?? [];
   const currentPeriod = periods[periodIndex] ?? data?.periodKey ?? '';
 
+  const liveOffset = data?.isRecording ? elapsedSeconds : 0;
+  const liveTotalSeconds = (data?.totalSeconds ?? 0) + liveOffset;
+  const liveTodaySeconds = (data?.todaySeconds ?? 0) + liveOffset;
+  const livePayoutUsd = ((liveTotalSeconds / 3600) * (data?.user.hourlyRate ?? 0));
+  const liveTotalHoursText = `${Math.floor(liveTotalSeconds / 3600)}h ${Math.floor((liveTotalSeconds % 3600) / 60)}m`;
+  const liveTodayTotalText = `${Math.floor(liveTodaySeconds / 3600)}h ${Math.floor((liveTodaySeconds % 3600) / 60)}m`;
+
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#09090B] dark:bg-[#09090B] dark:text-[#FAFAFA]">
       <div className="flex flex-1 overflow-hidden">
@@ -467,7 +476,7 @@ export function App() {
                 <div className="flex items-baseline gap-4">
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono-tabular text-[34px] font-semibold tracking-[-0.03em] text-[#09090B] dark:text-white">
-                      ${(data?.estPayoutUsd ?? 0).toFixed(2)}
+                      ${livePayoutUsd.toFixed(2)}
                     </span>
                     <span className="text-xs leading-tight text-[#71717A]">
                       est.
@@ -477,7 +486,7 @@ export function App() {
                   </div>
                   <div className="h-6 w-px bg-[#E4E4E7] dark:bg-[#27272A]" />
                   <div className="font-mono-tabular text-[26px] font-medium tracking-[-0.02em] text-[#71717A] dark:text-[#A1A1AA]">
-                    {data?.totalHoursText ?? '0h 0m'}
+                    {liveTotalHoursText}
                   </div>
                 </div>
 
@@ -519,19 +528,20 @@ export function App() {
                     }}
                   >
                     {(data?.days ?? []).map((d) => {
-                      const heightPct = Math.min(100, (d.hours / 8) * 100);
+                      const liveHours = d.active ? d.hours + liveOffset / 3600 : d.hours;
+                      const heightPct = Math.min(100, (liveHours / 8) * 100);
                       return (
                         <div key={d.day} className="flex flex-col items-center gap-1.5">
                           <div className="flex h-28 w-full items-end justify-center">
                             <div
                               className={`w-full max-w-[14px] rounded-t-sm transition-all ${
-                                d.hours === 0
+                                liveHours === 0
                                   ? 'h-0.5 bg-[#E4E4E7] dark:bg-[#27272A]'
                                   : d.active
-                                    ? 'bg-[#2563EB] dark:bg-[#3898EC]'
-                                    : 'bg-[#2563EB]/35 dark:bg-[#3898EC]/35'
+                                    ? 'min-h-[4px] bg-[#2563EB] dark:bg-[#3898EC]'
+                                    : 'min-h-[4px] bg-[#2563EB]/35 dark:bg-[#3898EC]/35'
                               }`}
-                              style={d.hours > 0 ? { height: `${heightPct}%` } : undefined}
+                              style={liveHours > 0 ? { height: `${heightPct}%` } : undefined}
                             />
                           </div>
                         </div>
@@ -567,7 +577,7 @@ export function App() {
                     {data?.todayLabel ?? 'Sessions'}
                   </h2>
                   <span className="font-mono-tabular text-sm font-medium text-[#09090B] dark:text-white">
-                    {data?.todayTotalText ?? '0h 0m'}
+                    {liveTodayTotalText}
                   </span>
                 </div>
 

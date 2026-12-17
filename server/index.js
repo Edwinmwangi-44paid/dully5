@@ -183,8 +183,10 @@ app.get('/api/dashboard', authMiddleware, (req, res) => {
     periodKey: 'Dec 15 – 31',
     availablePeriods: ['Dec 15 – 31'],
     estPayoutUsd,
+    totalSeconds,
     totalHoursText: `${Math.floor(totalSeconds / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m`,
     todayLabel: `Today • Dec ${todayDay} (UTC)`,
+    todaySeconds,
     todayTotalText: `${Math.floor(todaySeconds / 3600)}h ${Math.floor((todaySeconds % 3600) / 60)}m`,
     days,
     sessions: todayRows.map((r) => ({
