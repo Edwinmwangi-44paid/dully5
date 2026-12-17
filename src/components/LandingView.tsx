@@ -122,7 +122,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* How It Works */}
+      {/* How It Works this is how it works*/}
       <section className="space-y-8">
         <div className="text-center">
           <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#3898EC]">
@@ -156,7 +156,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* Hourly Tiers */}
+      {/* Hourly Tiers -  this hourly tier*/}
       <section className="space-y-8">
         <div className="text-center">
           <p className="text-xs font-medium uppercase tracking-[0.06em] text-[#3898EC]">

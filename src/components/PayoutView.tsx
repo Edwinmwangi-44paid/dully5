@@ -91,8 +91,7 @@ export const PayoutView: React.FC<PayoutViewProps> = ({ balanceUsd, history }) =
     }
     setError(null);
     setSavedMessage(
-      `Saved ${activeOption.name} (${destination.trim()}) • Auto bi-weekly payouts ${
-        autoBiWeekly ? 'enabled' : 'disabled'
+      `Saved ${activeOption.name} (${destination.trim()}) • Auto bi-weekly payouts ${autoBiWeekly ? 'enabled' : 'disabled'
       }.`
     );
   };
@@ -124,11 +123,10 @@ export const PayoutView: React.FC<PayoutViewProps> = ({ balanceUsd, history }) =
                   key={method.id}
                   type="button"
                   onClick={() => handleSelectMethod(method.id)}
-                  className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${
-                    isSelected
+                  className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition ${isSelected
                       ? 'border-[#3898EC] bg-[#3898EC]/10 text-white'
                       : 'border-[#27272A] bg-[#09090B] text-[#A1A1AA] hover:border-[#3898EC]/40 hover:text-white'
-                  }`}
+                    }`}
                 >
                   <CreditCard
                     className={`h-4 w-4 ${isSelected ? 'text-[#3898EC]' : 'text-[#A1A1AA]'}`}
@@ -184,14 +182,12 @@ export const PayoutView: React.FC<PayoutViewProps> = ({ balanceUsd, history }) =
                 role="switch"
                 aria-checked={autoBiWeekly}
                 onClick={() => setAutoBiWeekly((prev) => !prev)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors ${
-                  autoBiWeekly ? 'bg-[#3898EC]' : 'bg-[#27272A]'
-                }`}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors ${autoBiWeekly ? 'bg-[#3898EC]' : 'bg-[#27272A]'
+                  }`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                    autoBiWeekly ? 'translate-x-5' : 'translate-x-0'
-                  }`}
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white transition ${autoBiWeekly ? 'translate-x-5' : 'translate-x-0'
+                    }`}
                 />
               </button>
             </div>
@@ -245,7 +241,7 @@ export const PayoutView: React.FC<PayoutViewProps> = ({ balanceUsd, history }) =
         </div>
       </div>
 
-      {/* Payout History Table */}
+      {/* Payout History this where the histro for the payouts will be Table */}
       <div className="overflow-hidden rounded-xl border border-[#27272A] bg-[#111113]">
         <div className="border-b border-[#27272A] px-6 py-4">
           <h3 className="text-[20px] font-medium tracking-[-0.01em] text-white">

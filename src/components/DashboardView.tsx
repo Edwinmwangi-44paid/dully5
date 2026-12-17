@@ -156,13 +156,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, sessions 
             return (
               <div
                 key={tier.id}
-                className={`rounded-xl border p-4 ${
-                  isCurrent
+                className={`rounded-xl border p-4 ${isCurrent
                     ? 'border-[#3898EC]/60 bg-[#3898EC]/10'
                     : isUnlocked
                       ? 'border-[#27272A] bg-[#09090B]'
                       : 'border-[#27272A]/60 bg-[#09090B]/50 opacity-75'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono-tabular text-sm font-semibold text-white">
@@ -185,7 +184,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ profile, sessions 
         </div>
       </div>
 
-      {/* Session & Integrity Audit Log Table */}
+      {/* Session & Integrity Audit Log Table intergrity - the  intergrity*/}
       <div className="overflow-hidden rounded-xl border border-[#27272A] bg-[#111113]">
         <div className="border-b border-[#27272A] px-6 py-4">
           <h3 className="text-[20px] font-medium tracking-[-0.01em] text-white">

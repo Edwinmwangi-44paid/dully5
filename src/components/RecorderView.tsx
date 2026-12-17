@@ -191,7 +191,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
         </div>
 
         <div className="space-y-6 p-6">
-          {/* Dual Monospace Timers */}
+          {/* Dual Monospace Timers - Timers*/}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-[#27272A] bg-[#09090B] p-5">
               <div className="flex items-center justify-between">
@@ -267,7 +267,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
             </button>
           </div>
 
-          {/* Hardware & Input Telemetry Strip */}
+          {/* Hardware & Input Telemetry Strip - Telemetry */}
           <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#27272A] bg-[#09090B] p-3.5 text-xs sm:grid-cols-3">
             <div className="flex items-center gap-2 text-emerald-400">
               <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -283,7 +283,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
             </div>
           </div>
 
-          {/* Pre-Upload Privacy Review Queue */}
+          {/* Pre-Upload Privacy Review Queue privacy queue containsa all  the privacy queues */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
